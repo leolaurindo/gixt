@@ -106,26 +106,24 @@ type listItem struct {
 func listItems(entries []known.Entry, remote bool) []listItem {
 	items := make([]listItem, len(entries))
 	for i, e := range entries {
-		// Only a gist without files has no default file.
-		defaultFile, _ := SelectEntry(e.Filenames, "")
-		headline := listHeadline(e.Filenames, defaultFile)
-		item := listItem{entry: e, name: listName(entries, e, headline, remote)}
-		item.label = item.name
+		// shown is the file the top line already names.
+		var item listItem
+		var shown string
 		if e.Alias != "" {
-			headline = "" // the alias hides it, so list every file
-			item.label += aliasFileLabel(e)
+			item = listItem{entry: e, name: e.Alias}
+			item.label, shown = aliasLabel(e)
+		} else {
+			defaultFile, _ := SelectEntry(e.Filenames, "") // fails only without files
+			shown = listHeadline(e.Filenames, defaultFile)
+			name := listName(entries, e, shown, remote)
+			item = listItem{entry: e, name: name, label: name}
 		}
 		files := append([]string(nil), e.Filenames...)
 		sort.Strings(files)
 		for _, file := range files {
-			if file == headline {
-				continue
+			if file != shown {
+				item.files = append(item.files, "  "+file)
 			}
-			line := "  " + file
-			if file == defaultFile {
-				line += " (default)"
-			}
-			item.files = append(item.files, line)
 		}
 		items[i] = item
 	}
@@ -142,21 +140,17 @@ func listItems(entries []known.Entry, remote bool) []listItem {
 	return items
 }
 
-// aliasFileLabel shows the file an alias stands for, as opposed to the gist's
-// default file. A single-file gist needs no such distinction.
-func aliasFileLabel(e known.Entry) string {
+// aliasLabel returns the alias with the file `run` selects for it, and that file.
+func aliasLabel(e known.Entry) (label, file string) {
 	name := aliasFile(e)
-	if name == "" {
-		return ""
-	}
 	file, err := selectFile(e.Filenames, "", name)
-	if err != nil {
-		return " (" + name + ", missing)"
+	if err == nil {
+		return e.Alias + " (" + file + ")", file
 	}
-	if len(e.Filenames) == 1 {
-		return ""
+	if name != "" {
+		return e.Alias + " (" + name + ", missing)", ""
 	}
-	return " (" + file + ")"
+	return e.Alias, ""
 }
 
 // listHeadline picks the file that names a gist without an alias: the one `run`
@@ -194,12 +188,9 @@ func chooseRunnable(files []string, goos string) string {
 	return ""
 }
 
-// listName returns the alias, or the filename qualified as far as needed to
+// listName returns the filename qualified as far as needed to
 // resolve to this gist: filename, owner/filename, then filename with gist ID.
 func listName(entries []known.Entry, e known.Entry, filename string, remote bool) string {
-	if e.Alias != "" {
-		return e.Alias
-	}
 	if filename == "" {
 		return "(unnamed)"
 	}

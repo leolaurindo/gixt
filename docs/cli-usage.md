@@ -102,24 +102,20 @@ Forget remembered entries with `gixt remove <target>`, or remove an owner's loca
 List remembered entries with `gixt list`, or inspect an owner's remote Gists with `gixt list <owner> --limit 30`. Add `--verbose` to show full IDs, update dates, and descriptions wrapped to the available table width.
 
 ```text
-NAME                   OWNER
-alice/setup.py         @alice
-backup.py              @leo
-leo/setup.py           @leo
-site                   @leo
-  build.sh (default)
+NAME             OWNER
+alice/setup.py   @alice
+backup.py        @leo
+leo/setup.py     @leo
+site (build.sh)  @leo
   serve.sh
-tidy (z.sh)            @leo
+tidy (z.sh)      @leo
   a.py
-  main.sh (default)
-  z.sh
+  main.sh
 ```
 
-Each top-level name is one Gist, sorted by name. It is the alias, or the file `gixt run` selects by default; if that is a document or data file beside a script, the script is shown instead. When a filename alone would be ambiguous, it is shown as `owner/filename`; if that is ambiguous too, the Gist ID follows in brackets, and the ID is the target to use. Names in an owner's remote list always include the owner.
+Each top line is one Gist, sorted by name: what to type, with the file an alias runs in parentheses. Indented lines are the Gist's other files; run one by its name, or with `gixt run <name> --entry <filename>`.
 
-Indented lines are the Gist's files that the top-level name does not already show. `(default)` marks the file gixt selects when only the Gist is identified, such as by ID.
-
-A file in parentheses after an alias is the one that alias runs, whatever the default: above, `gixt run tidy` runs `z.sh`, while `gixt run site` runs the default, `build.sh`. Run another file with `gixt run <name> --entry <filename>`.
+A Gist without an alias is named by the file `gixt run` selects by default, or by a script when that default is a document or data file. When a filename alone would be ambiguous, it is shown as `owner/filename`; if that is ambiguous too, the Gist ID follows in brackets, and the ID is the target to use. Names in an owner's remote list always include the owner.
 
 ## Create and update gists
 

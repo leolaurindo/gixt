@@ -100,15 +100,14 @@ func TestListNestsFilesAndSortsByName(t *testing.T) {
 		{ID: "3", Owner: "leo", Filenames: []string{"setup.py"}},
 		{ID: "4", Owner: "alice", Filenames: []string{"setup.py"}},
 	}
-	want := `NAME                   OWNER
-alice/setup.py         @alice
-Backup.py              @zed
+	want := `NAME                OWNER
+alice/setup.py      @alice
+Backup.py           @zed
   NOTES.md
-deploy (deploy.sh)     @leo
-  README.md (default)
-  deploy.sh
+deploy (deploy.sh)  @leo
+  README.md
   rollback.sh
-leo/setup.py           @leo
+leo/setup.py        @leo
 `
 	if got := renderPlain(t, entries, false, false); got != want {
 		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
@@ -162,25 +161,23 @@ func TestListHeadlinePrefersScripts(t *testing.T) {
 	}
 }
 
-func TestListSeparatesAliasFileFromDefault(t *testing.T) {
+func TestListShowsWhatEachNameRuns(t *testing.T) {
 	files := []string{"z.sh", "a.py", "main.sh"}
-	nested := "  a.py\n  main.sh (default)\n  z.sh\n"
 	for _, tc := range []struct {
 		entry known.Entry
 		want  string
 	}{
-		{known.Entry{Alias: "tidy", Filenames: files}, "tidy\n" + nested},
-		{known.Entry{Alias: "tidy", AliasFile: "z.sh", Filenames: files}, "tidy (z.sh)\n" + nested},
-		{known.Entry{Alias: "tidy", AliasFile: "gone.sh", Filenames: files}, "tidy (gone.sh, missing)\n" + nested},
-		{known.Entry{Alias: "tool", Filenames: []string{"tool.py"}}, "tool\n  tool.py (default)\n"},
-		// Without an alias, the default file is marked when it is not on top.
-		{known.Entry{Filenames: []string{"README.md", "run.sh"}}, "run.sh\n  README.md (default)\n"},
+		{known.Entry{Alias: "site", Filenames: files}, "site (main.sh)|  a.py|  z.sh"},
+		{known.Entry{Alias: "tidy", AliasFile: "z.sh", Filenames: files}, "tidy (z.sh)|  a.py|  main.sh"},
+		{known.Entry{Alias: "tidy", AliasFile: "gone.sh", Filenames: files}, "tidy (gone.sh, missing)|  a.py|  main.sh|  z.sh"},
+		{known.Entry{Alias: "tool", Filenames: []string{"tool.py"}}, "tool (tool.py)"},
+		{known.Entry{Alias: "bare"}, "bare"},
+		{known.Entry{Filenames: []string{"README.md", "run.sh"}}, "run.sh|  README.md"},
 	} {
 		tc.entry.ID = "1"
 		item := listItems([]known.Entry{tc.entry}, false)[0]
-		got := item.label + "\n" + strings.Join(item.files, "\n") + "\n"
-		if got != tc.want {
-			t.Errorf("got:\n%s\nwant:\n%s", got, tc.want)
+		if got := strings.Join(append([]string{item.label}, item.files...), "|"); got != tc.want {
+			t.Errorf("got %q, want %q", got, tc.want)
 		}
 	}
 }
