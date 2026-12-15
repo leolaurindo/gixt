@@ -27,16 +27,16 @@
 
 ## Known gists (naming)
 
-`known.json` stores the gists you've chosen to remember, so you can run them by name. An entry holds the gist id, owner, description, filenames, and an optional alias and pin. Name lookup matches the alias or the file basename/full name.
+`known.json` stores the gists you've chosen to remember, so you can run them by name. An entry holds the gist id, owner, description, filenames, and an optional alias (with the file it stands for) and pin. Name lookup matches the alias or the file basename/full name.
 
 Commands:
 
-- `gixt add <id|url|owner/gist> [--as <name>]` — remember a single gist (custom name with `--as`).
+- `gixt add <id|url|owner/gist> [--as <name> [--entry <filename>]]` — remember a single gist (custom name with `--as`, standing for one file with `--entry`).
 - `gixt add owner <login>` — refresh an owner's gists while preserving pins.
 - `gixt remove <target>` — forget a gist.
 - `gixt add mine` — remember all Gists owned by the authenticated user.
 - `gixt remove --owner <login> --yes` — forget all of an owner's local entries.
-- `gixt list` — list remembered Gists.
+- `gixt list` — list remembered Gists by name, with their other files indented beneath.
 - `gixt list <owner> --limit 30` — list an owner's remote Gists without remembering them.
 - `gixt pin <target> [<sha>]` — validate and pin a gist revision; `gixt run` uses it by default.
 - `gixt pin list` / `gixt pin remove <target>` / `gixt pin clear` — manage pins.

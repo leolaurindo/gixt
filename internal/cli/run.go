@@ -109,11 +109,7 @@ func runWithOptions(ctx context.Context, o *runOptions, target string, forwarded
 		return viewFiles(meta, workDir)
 	}
 
-	requested := o.entry
-	if requested == "" {
-		requested = artifact.resolved.RequestedFile
-	}
-	entry, err := SelectEntry(meta.Files, requested)
+	entry, err := selectFile(meta.Files, o.entry, artifact.resolved.RequestedName)
 	if err != nil {
 		return err
 	}
@@ -162,7 +158,11 @@ func runWithOptions(ctx context.Context, o *runOptions, target string, forwarded
 			}
 		}
 		if o.add || o.as != "" {
-			if err := rememberGist(paths, id, meta, o.as); err != nil {
+			file, err := fileForAlias(meta.Files, o.as, o.entry, artifact.resolved.RequestedName)
+			if err != nil {
+				return err
+			}
+			if err := rememberGist(paths, id, meta, o.as, file); err != nil {
 				return err
 			}
 		}
@@ -171,7 +171,7 @@ func runWithOptions(ctx context.Context, o *runOptions, target string, forwarded
 }
 
 // rememberGist records a gist in the known list after a successful run.
-func rememberGist(paths config.Paths, id string, m cache.Meta, alias string) error {
+func rememberGist(paths config.Paths, id string, m cache.Meta, alias, aliasFile string) error {
 	if err := ensureAliasAvailable(paths, id, alias); err != nil {
 		return err
 	}
@@ -181,6 +181,7 @@ func rememberGist(paths config.Paths, id string, m cache.Meta, alias string) err
 			Description: m.Description,
 			Filenames:   m.Files,
 			Alias:       alias,
+			AliasFile:   aliasFile,
 			UpdatedAt:   time.Now(),
 			Owner:       m.Owner,
 		})

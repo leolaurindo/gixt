@@ -21,6 +21,7 @@ func newAddCmd() *cobra.Command {
 		RunE:  addGist,
 	}
 	add.Flags().String("as", "", "custom name to run it by")
+	add.Flags().StringP("entry", "e", "", "gist file the custom name stands for")
 
 	owner := &cobra.Command{
 		Use:   "owner <login>",
@@ -45,11 +46,15 @@ func addGist(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	client := gist.New(loadToken(paths.AuthFile))
-	id, err := resolveTarget(cmd.Context(), args[0], paths, true)
+	resolved, err := ResolveTarget(cmd.Context(), args[0], paths, true)
 	if err != nil {
 		return err
 	}
-	alias := mustString(cmd, "as")
+	id := resolved.GistID
+	alias, entry := mustString(cmd, "as"), mustString(cmd, "entry")
+	if entry != "" && strings.TrimSpace(alias) == "" {
+		return fmt.Errorf("--entry requires --as")
+	}
 	if err := ensureAliasAvailable(paths, id, alias); err != nil {
 		return err
 	}
@@ -57,9 +62,23 @@ func addGist(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	e := toKnownEntry(g, alias)
+	if e.AliasFile, err = fileForAlias(e.Filenames, alias, entry, resolved.RequestedName); err != nil {
+		return err
+	}
 	return saveKnown(paths, func(s *known.Store) {
-		known.Upsert(s, toKnownEntry(g, alias))
+		known.Upsert(s, e)
 	})
+}
+
+// fileForAlias returns the file to save with a new alias: the explicit entry,
+// or the file the target named. It is empty when there is nothing to choose,
+// so an alias for a single-file gist survives the file being renamed.
+func fileForAlias(files []string, alias, entry, name string) (string, error) {
+	if strings.TrimSpace(alias) == "" || (entry == "" && (name == "" || len(files) == 1)) {
+		return "", nil
+	}
+	return selectFile(files, entry, name)
 }
 
 func addOwner(cmd *cobra.Command, args []string) error {
@@ -133,7 +152,7 @@ func saveKnown(paths config.Paths, mutate func(*known.Store)) error {
 
 func replaceOwner(entries []known.Entry, owner string, fresh []known.Entry) []known.Entry {
 	pins := make(map[string]string)
-	aliases := make(map[string]string)
+	aliases := make(map[string]known.Entry)
 	freshIDs := make(map[string]bool, len(fresh))
 	for _, e := range entries {
 		if strings.EqualFold(e.Owner, owner) {
@@ -141,13 +160,14 @@ func replaceOwner(entries []known.Entry, owner string, fresh []known.Entry) []kn
 				pins[e.ID] = e.Pin
 			}
 			if e.Alias != "" {
-				aliases[e.ID] = e.Alias
+				aliases[e.ID] = e
 			}
 		}
 	}
 	for i := range fresh {
 		fresh[i].Pin = pins[fresh[i].ID]
-		fresh[i].Alias = aliases[fresh[i].ID]
+		fresh[i].Alias = aliases[fresh[i].ID].Alias
+		fresh[i].AliasFile = aliases[fresh[i].ID].AliasFile
 		freshIDs[fresh[i].ID] = true
 	}
 	var kept []known.Entry

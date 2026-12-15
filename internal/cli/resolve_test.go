@@ -30,7 +30,7 @@ func TestResolveTargetAcceptsIDAndURL(t *testing.T) {
 		if err != nil {
 			t.Fatalf("resolve %q: %v", input, err)
 		}
-		if got.GistID != "aaa111aaa111" || got.RequestedFile != "" {
+		if got.GistID != "aaa111aaa111" || got.RequestedName != "" {
 			t.Fatalf("unexpected result for %q: %+v", input, got)
 		}
 	}
@@ -45,7 +45,7 @@ func TestResolveTargetPreservesExactFilename(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.GistID != "aaa111aaa111" || got.RequestedFile != "scripts/review.zsh" {
+	if got.GistID != "aaa111aaa111" || got.RequestedName != "scripts/review.zsh" {
 		t.Fatalf("unexpected resolved target: %+v", got)
 	}
 
@@ -53,8 +53,8 @@ func TestResolveTargetPreservesExactFilename(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.RequestedFile != "" {
-		t.Fatalf("stem should not select an entry: %+v", got)
+	if got.RequestedName != "review" {
+		t.Fatalf("stem should be carried into selection: %+v", got)
 	}
 }
 
@@ -68,7 +68,7 @@ func TestResolveTargetAliasTakesPrecedence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.GistID != "aaa111aaa111" || got.RequestedFile != "" {
+	if got.GistID != "aaa111aaa111" || got.RequestedName != "" {
 		t.Fatalf("alias did not take precedence: %+v", got)
 	}
 }
@@ -119,7 +119,7 @@ func TestResolveTargetOwnerQualification(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.GistID != "aaa111aaa111" || got.RequestedFile != "tool.sh" {
+	if got.GistID != "aaa111aaa111" || got.RequestedName != "tool.sh" {
 		t.Fatalf("unexpected owner-qualified result: %+v", got)
 	}
 }
@@ -131,4 +131,28 @@ func writeKnown(t *testing.T, store known.Store) config.Paths {
 		t.Fatal(err)
 	}
 	return paths
+}
+
+func TestResolveTargetAliasStandsForFile(t *testing.T) {
+	files := []string{"build.py", "clean.sh"}
+	for _, tc := range []struct{ alias, aliasFile, want string }{
+		{"tidy", "clean.sh", "clean.sh"},
+		{"tidy", "", ""},
+		{"clean", "", "clean"},
+		{"clean", "build.py", "build.py"},
+	} {
+		paths := writeKnown(t, known.Store{Entries: []known.Entry{
+			{ID: "aaa111aaa111", Owner: "me", Alias: tc.alias, AliasFile: tc.aliasFile, Filenames: files},
+		}})
+		for _, target := range []string{tc.alias, "me/" + tc.alias} {
+			got, err := ResolveTarget(context.Background(), target, paths, false)
+			if err != nil || got.RequestedName != tc.want {
+				t.Errorf("%+v: %q resolved to %+v, %v", tc, target, got, err)
+			}
+		}
+		// The ID always identifies the whole gist.
+		if got, err := ResolveTarget(context.Background(), "aaa111aaa111", paths, false); err != nil || got.RequestedName != "" {
+			t.Errorf("%+v: ID resolved to %+v, %v", tc, got, err)
+		}
+	}
 }
