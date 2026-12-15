@@ -109,11 +109,7 @@ func runWithOptions(ctx context.Context, o *runOptions, target string, forwarded
 		return viewFiles(meta, workDir)
 	}
 
-	requested := o.entry
-	if requested == "" {
-		requested = artifact.resolved.RequestedFile
-	}
-	entry, err := SelectEntry(meta.Files, requested)
+	entry, err := selectFile(meta.Files, o.entry, artifact.resolved.RequestedName)
 	if err != nil {
 		return err
 	}

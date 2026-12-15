@@ -13,6 +13,7 @@ import (
 	"github.com/leolaurindo/gixt/internal/cache"
 	"github.com/leolaurindo/gixt/internal/config"
 	"github.com/leolaurindo/gixt/internal/gist"
+	"github.com/leolaurindo/gixt/internal/known"
 )
 
 func TestCatRejectsEntryWithMultipleTargets(t *testing.T) {
@@ -111,4 +112,60 @@ func captureStdout(t *testing.T, fn func() error) ([]byte, error) {
 		return output, callErr
 	}
 	return output, readErr
+}
+
+func TestCatTargetNameSelectsFile(t *testing.T) {
+	dir := t.TempDir()
+	paths := config.Paths{CacheDir: filepath.Join(dir, "cache"), KnownFile: filepath.Join(dir, "known.json")}
+	id, sha := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	files := []string{"build.py", "clean.sh"}
+	gistDir := cache.Dir(paths.CacheDir, id, sha)
+	if err := os.MkdirAll(gistDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := cache.SaveMeta(cache.MetaPath(gistDir), cache.Meta{GistID: id, SHA: sha, Files: files}); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range files {
+		if err := os.WriteFile(filepath.Join(gistDir, name), []byte(name+";"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		alias, target string
+		all           bool
+		want          string
+	}{
+		{"", "clean", false, "clean.sh;"},
+		{"", "clean", true, "build.py;clean.sh;"},
+		{"", "clean.sh", true, "build.py;clean.sh;"},
+		{"", id, false, "build.py;clean.sh;"},
+		// An alias wins over a filename stem and names the whole gist.
+		{"clean", "clean", false, "build.py;clean.sh;"},
+	} {
+		st := known.Store{Entries: []known.Entry{{ID: id, Owner: "me", Alias: tc.alias, Filenames: files}}}
+		if err := known.Save(paths.KnownFile, st); err != nil {
+			t.Fatal(err)
+		}
+		cmd := &cobra.Command{}
+		cmd.SetContext(context.Background())
+		got, err := captureStdout(t, func() error {
+			return catOne(cmd, paths, gist.New(""), tc.target, catOptions{offline: true, all: tc.all})
+		})
+		if err != nil || string(got) != tc.want {
+			t.Errorf("%+v: got %q, %v", tc, got, err)
+		}
+	}
+}
+
+func TestCatRejectsAllWithEntry(t *testing.T) {
+	cmd := newCatCmd()
+	for flag, value := range map[string]string{"all": "true", "entry": "x"} {
+		if err := cmd.Flags().Set(flag, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := catTargets(cmd, []string{"first"}); err == nil || err.Error() != "--all and --entry are mutually exclusive" {
+		t.Fatalf("expected conflicting flags error, got %v", err)
+	}
 }

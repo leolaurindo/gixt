@@ -7,11 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `gixt cat --all` prints every file in a gist, even when the target names one of them.
+
 ### Changed
+- `gixt cat <name>` with a filename stem prints only the matching file instead of the whole gist. IDs, URLs, and aliases still print every file.
 - `gixt list` sorts by name and nests each gist's other files beneath the name. Names without an alias show a filename, preferring scripts over documents and data files, qualified with the owner or gist ID when needed to be unambiguous. `gixt list <owner>` names always include the owner.
 
 ### Fixed
 - Re-adding a remembered gist without `--as` (with `gixt add` or `gixt run --add`) no longer removes its alias.
+- `gixt run <name>` with a filename stem runs the matching file instead of the gist's default file. For example, `gixt run clean` runs `clean.sh` rather than `build.py` from the same gist.
 
 ## [0.5.0] - 2026-10-20
 

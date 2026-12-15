@@ -12,11 +12,13 @@ import (
 	"github.com/leolaurindo/gixt/internal/known"
 )
 
-// ResolvedTarget preserves the gist identity and an exact filename inferred
+// ResolvedTarget preserves the gist identity and the filename or stem inferred
 // from the user's target, when there is one.
 type ResolvedTarget struct {
-	GistID        string
-	RequestedFile string
+	GistID string
+	// RequestedName is the filename or stem the target named. It is empty when
+	// the target was an ID, URL, or alias, which identify only the gist.
+	RequestedName string
 }
 
 // TargetNotFoundError identifies a target-resolution miss without conflating
@@ -129,7 +131,7 @@ func resolvedOrAmbiguous(input string, matches []known.Entry, requested string) 
 			Candidates: disambiguators(input, matches),
 		}
 	}
-	return ResolvedTarget{GistID: matches[0].ID, RequestedFile: requested}, nil
+	return ResolvedTarget{GistID: matches[0].ID, RequestedName: requested}, nil
 }
 
 func entriesByAlias(entries []known.Entry, input string) []known.Entry {
@@ -179,7 +181,7 @@ func matchOwnerName(entries []known.Entry, owner, name string) ([]known.Entry, s
 			stems = append(stems, entry)
 		}
 	}
-	return uniqueEntries(stems), ""
+	return uniqueEntries(stems), name
 }
 
 type ownerLookup struct {
@@ -219,7 +221,7 @@ func matchFilename(entries []known.Entry, input string) ([]known.Entry, string) 
 			stems = append(stems, entry)
 		}
 	}
-	return uniqueEntries(stems), ""
+	return uniqueEntries(stems), input
 }
 
 func hasExactFilename(entry known.Entry, filename string) bool {
@@ -232,14 +234,18 @@ func hasExactFilename(entry known.Entry, filename string) bool {
 }
 
 func hasFilenameStem(entry known.Entry, stem string) bool {
-	stem = strings.ToLower(stem)
-	for _, filename := range entry.Filenames {
+	return len(filesWithStem(entry.Filenames, stem)) > 0
+}
+
+func filesWithStem(files []string, stem string) []string {
+	var out []string
+	for _, filename := range files {
 		base := filepath.Base(filename)
-		if strings.ToLower(strings.TrimSuffix(base, filepath.Ext(base))) == stem {
-			return true
+		if strings.EqualFold(strings.TrimSuffix(base, filepath.Ext(base)), stem) {
+			out = append(out, filename)
 		}
 	}
-	return false
+	return out
 }
 
 func uniqueEntries(entries []known.Entry) []known.Entry {

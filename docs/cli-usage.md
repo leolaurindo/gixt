@@ -25,7 +25,7 @@ Targets resolve in this order:
 4. exact full filename among known Gists;
 5. filename stem among known Gists.
 
-An alias identifies a Gist, never a file. An exact filename target carries the requested filename into selection. A stem identifies the Gist but does not force a particular variant. Ambiguous targets remain errors and show disambiguators.
+An alias identifies a Gist, never a file. An exact filename target carries the requested filename into selection. A stem selects the file with that name; if several files share it, the default selection rules choose between them. Aliases take priority over filenames. Ambiguous targets remain errors and show disambiguators.
 
 ## `cat`
 
@@ -33,9 +33,10 @@ An alias identifies a Gist, never a file. An exact filename target carries the r
 gixt cat review-prompt | agent
 gixt cat review.md style.md | agent
 gixt cat review.md --entry review.md
+gixt cat review --all
 ```
 
-Each target is resolved independently and processed in command-line order. A Gist target emits all files in lexical order. An exact filename target emits that file. `--entry` is valid only with one target.
+Each target is resolved independently and processed in command-line order. A Gist target emits all files in lexical order. A filename or stem target emits only the matching file; add `--all` to emit the whole Gist. `--entry` is valid only with one target.
 
 `cat` writes selected bytes directly to stdout. It adds no headers, separators, or newlines, and it never executes code or checks trust. Diagnostics and warnings go to stderr, so binary output and shell pipelines remain safe.
 
@@ -45,6 +46,7 @@ Flags:
 - `--no-cache` — use a temporary directory and remove it afterwards.
 - `--ref <sha>` — select a specific revision, overriding a pin.
 - `--entry <filename>` / `-e` — select one exact file.
+- `--all` — emit every file in the Gist, even when the target names one.
 
 ## `run`
 
@@ -57,7 +59,7 @@ gixt run --python .venv/bin/python script.py
 Entry selection order is:
 
 1. explicit `--entry`;
-2. exact filename inferred from the target;
+2. filename or stem given as the target; steps 3–6 choose between files sharing a stem;
 3. `main.*`;
 4. `index.*`;
 5. a platform shell variant when candidates share a basename;
@@ -73,7 +75,7 @@ After selection, execution resolution is Python override, shebang, then extensio
 # Exact filename target: selects that file
 gixt run review.sh
 
-# Stem target: resolves the Gist, then uses normal fallback selection
+# Stem target: selects review.sh, or the platform's variant if there are several
 gixt run review
 
 # Alias identifies the Gist; --entry identifies the file
