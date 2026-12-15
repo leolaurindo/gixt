@@ -22,6 +22,7 @@ func newSelfCmd() *cobra.Command {
 		Args:  cobra.NoArgs,
 	}
 	c.AddCommand(
+		&cobra.Command{Use: "skill", Short: "print the gixt agent skill for this version", Args: cobra.NoArgs, RunE: selfSkill},
 		&cobra.Command{Use: "version", Short: "print the gixt version", Args: cobra.NoArgs, RunE: selfVersion},
 		&cobra.Command{Use: "update-check", Short: "check whether a newer gixt release exists", Args: cobra.NoArgs, RunE: selfUpdateCheck},
 		&cobra.Command{Use: "update", Short: "update gixt to the latest release (Homebrew installations receive update instructions)", Args: cobra.NoArgs, RunE: selfUpdate},

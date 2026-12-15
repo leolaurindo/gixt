@@ -61,6 +61,7 @@ func selfUpdate(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("updating %s: %w", target, err)
 	}
 	logf("Updated gixt to %s.", latest)
+	logf("%s", skillUpdateHint(runtime.GOOS))
 	return nil
 }
 
