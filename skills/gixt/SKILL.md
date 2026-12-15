@@ -29,7 +29,7 @@ gixt pin <target>                 # Pin the current revision
 - Otherwise the target is the whole gist: `cat` prints every file and `run` uses the default file. IDs and URLs always work this way.
 - `--entry <filename>` selects an exact file.
 
-In `gixt list`, `tidy (z.sh)` means `gixt run tidy` runs `z.sh`; indented lines are the gist's other files. If a name is ambiguous, use `owner/filename` or the gist ID.
+In `gixt list`, `tidy (z.sh)` means `gixt run tidy` runs `z.sh`; the branches beneath are the gist's other files. If a name is ambiguous, use `owner/filename` or the gist ID.
 
 ```sh
 gixt add <target> --as <alias>                     # Alias a gist

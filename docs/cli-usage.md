@@ -107,13 +107,13 @@ alice/setup.py   @alice
 backup.py        @leo
 leo/setup.py     @leo
 site (build.sh)  @leo
-  serve.sh
+  └─ serve.sh
 tidy (z.sh)      @leo
-  a.py
-  main.sh
+  ├─ a.py
+  └─ main.sh
 ```
 
-Each top line is one Gist, sorted by name: what to type, with the file an alias runs in parentheses. Indented lines are the Gist's other files; run one by its name, or with `gixt run <name> --entry <filename>`.
+Each top line is one Gist, sorted by name: what to type, with the file an alias runs in parentheses. The branches beneath it are the Gist's other files; run one by its name, or with `gixt run <name> --entry <filename>`.
 
 A Gist without an alias is named by the file `gixt run` selects by default, or by a script when that default is a document or data file. When a filename alone would be ambiguous, it is shown as `owner/filename`; if that is ambiguous too, the Gist ID follows in brackets, and the ID is the target to use. Names in an owner's remote list always include the owner.
 
