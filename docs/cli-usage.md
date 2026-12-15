@@ -157,7 +157,13 @@ Without `--yes`, deletion requires interactive confirmation and refuses non-inte
 gixt self version
 gixt self update-check
 gixt self update
+gixt self skill
 ```
+
+`skill` prints the agent skill built into this version of gixt. After a successful
+`update`, gixt prints the command that saves it to `~/.agents/skills/gixt`; adapt
+the path if your agent uses another directory. In Windows PowerShell, pipe it to
+`Set-Content -Encoding ascii <path>` instead of using `>`, which writes UTF-16.
 
 `update-check` compares your version with the latest stable GitHub release.
 `update` downloads the matching platform archive, verifies its SHA-256 checksum
