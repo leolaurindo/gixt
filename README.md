@@ -159,12 +159,11 @@ Or use the [skills CLI](https://www.skills.sh/leolaurindo/gixt/gixt) (requires N
 npx skills add leolaurindo/gixt --skill gixt
 ```
 
-Or install manually on the directory your agent discover skills from, such as`~/.agents/skills`:
+Or save the copy built into gixt to the directory your agent discovers skills from, such as `~/.agents/skills`. Run it again after updating gixt:
 
 ```sh
 mkdir -p ~/.agents/skills/gixt
-curl -fsSL https://raw.githubusercontent.com/leolaurindo/gixt/main/skills/gixt/SKILL.md \
-  -o ~/.agents/skills/gixt/SKILL.md
+gixt self skill > ~/.agents/skills/gixt/SKILL.md
 ```
 
 ## Trust model
