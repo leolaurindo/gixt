@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-15
+
 ### Added
 - An alias can stand for one file: `gixt add <target> --as <name> --entry <filename>`, or name the file in the target. `gixt run --as` saves the file too. Re-adding the gist keeps it.
 - `gixt cat --all` prints every file in a gist, even when the target names one of them.
