@@ -10,6 +10,9 @@ to explicitly run gists as scripts.
 Targets can be aliases, gist IDs, URLs, filenames of known gists (with or without
 the extension), or `owner/filename`.
 
+If the `gixt` command is missing, see https://github.com/leolaurindo/gixt#quick-start
+for installation options, and ask the user before installing it.
+
 ## Common commands
 
 ```sh
