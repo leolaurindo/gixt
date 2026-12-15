@@ -153,6 +153,12 @@ The [gixt skill](skills/gixt/SKILL.md) teaches agents how to retrieve gist conte
 
 > Read https://github.com/leolaurindo/gixt/blob/main/skills/gixt/SKILL.md and install it in your skills directory.
 
+Or use the [skills CLI](https://www.skills.sh/leolaurindo/gixt/gixt) (requires Node.js):
+
+```sh
+npx skills add leolaurindo/gixt --skill gixt
+```
+
 Or install manually on the directory your agent discover skills from, such as`~/.agents/skills`:
 
 ```sh
