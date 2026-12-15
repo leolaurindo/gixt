@@ -93,7 +93,7 @@ func listOwner(cmd *cobra.Command, client *gist.Client, owner string, limit int,
 }
 
 // listItem is one gist in the list: the name to run it by, that name as
-// displayed and, beneath it, the indented lines for the gist's other files.
+// displayed and, beneath it, the tree lines for the gist's other files.
 type listItem struct {
 	entry known.Entry
 	name  string
@@ -122,8 +122,11 @@ func listItems(entries []known.Entry, remote bool) []listItem {
 		sort.Strings(files)
 		for _, file := range files {
 			if file != shown {
-				item.files = append(item.files, "  "+file)
+				item.files = append(item.files, "  ├─ "+file)
 			}
+		}
+		if last := len(item.files) - 1; last >= 0 {
+			item.files[last] = "  └─ " + strings.TrimPrefix(item.files[last], "  ├─ ")
 		}
 		items[i] = item
 	}
