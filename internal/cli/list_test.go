@@ -105,8 +105,8 @@ alice/setup.py         @alice
 Backup.py              @zed
   NOTES.md
 deploy                 @leo
-  README.md (default)
-  deploy.sh
+  deploy.sh (default)
+  README.md
   rollback.sh
 leo/setup.py           @leo
 `

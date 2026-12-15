@@ -132,3 +132,27 @@ func writeKnown(t *testing.T, store known.Store) config.Paths {
 	}
 	return paths
 }
+
+func TestResolveTargetAliasStandsForFile(t *testing.T) {
+	files := []string{"build.py", "clean.sh"}
+	for _, tc := range []struct{ alias, aliasFile, want string }{
+		{"tidy", "clean.sh", "clean.sh"},
+		{"tidy", "", ""},
+		{"clean", "", "clean"},
+		{"clean", "build.py", "build.py"},
+	} {
+		paths := writeKnown(t, known.Store{Entries: []known.Entry{
+			{ID: "aaa111aaa111", Owner: "me", Alias: tc.alias, AliasFile: tc.aliasFile, Filenames: files},
+		}})
+		for _, target := range []string{tc.alias, "me/" + tc.alias} {
+			got, err := ResolveTarget(context.Background(), target, paths, false)
+			if err != nil || got.RequestedName != tc.want {
+				t.Errorf("%+v: %q resolved to %+v, %v", tc, target, got, err)
+			}
+		}
+		// The ID always identifies the whole gist.
+		if got, err := ResolveTarget(context.Background(), "aaa111aaa111", paths, false); err != nil || got.RequestedName != "" {
+			t.Errorf("%+v: ID resolved to %+v, %v", tc, got, err)
+		}
+	}
+}

@@ -13,12 +13,13 @@ import (
 
 // Entry is one remembered gist. Name lookup matches the alias or the gist's
 // filenames (basename or full name). Pin, when set, is the revision `run`
-// executes by default.
+// executes by default. AliasFile, when set, is the file the alias stands for.
 type Entry struct {
 	ID          string    `json:"id"`
 	Description string    `json:"description"`
 	Filenames   []string  `json:"filenames"`
 	Alias       string    `json:"alias,omitempty"`
+	AliasFile   string    `json:"alias_file,omitempty"`
 	Pin         string    `json:"pin,omitempty"`
 	UpdatedAt   time.Time `json:"updated_at"`
 	Owner       string    `json:"owner"`
@@ -84,13 +85,17 @@ func filenameMatches(targetLower, filename string) bool {
 }
 
 // Upsert adds or replaces the entry for a gist ID. The existing pin is always
-// kept; the existing alias is kept unless e brings its own.
+// kept; the existing alias is kept unless e brings its own. The alias's file
+// is kept with it, unless e names another file or a different alias.
 func Upsert(s *Store, e Entry) {
 	for i := range s.Entries {
 		if s.Entries[i].ID == e.ID {
 			e.Pin = s.Entries[i].Pin
 			if e.Alias == "" {
 				e.Alias = s.Entries[i].Alias
+			}
+			if e.AliasFile == "" && strings.EqualFold(e.Alias, s.Entries[i].Alias) {
+				e.AliasFile = s.Entries[i].AliasFile
 			}
 			s.Entries[i] = e
 			return

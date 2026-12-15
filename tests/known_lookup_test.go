@@ -58,3 +58,21 @@ func TestUpsertKeepsAliasUnlessReplaced(t *testing.T) {
 		t.Fatalf("expected new alias, got %q", got)
 	}
 }
+
+func TestUpsertKeepsAliasFileWithItsAlias(t *testing.T) {
+	for _, tc := range []struct {
+		update known.Entry
+		want   string
+	}{
+		{known.Entry{ID: "id1"}, "clean.sh"},
+		{known.Entry{ID: "id1", Alias: "tidy"}, "clean.sh"},
+		{known.Entry{ID: "id1", Alias: "tidy", AliasFile: "build.py"}, "build.py"},
+		{known.Entry{ID: "id1", Alias: "other"}, ""},
+	} {
+		st := known.Store{Entries: []known.Entry{{ID: "id1", Alias: "tidy", AliasFile: "clean.sh"}}}
+		known.Upsert(&st, tc.update)
+		if got := st.Entries[0].AliasFile; got != tc.want {
+			t.Errorf("%+v: alias file %q, want %q", tc.update, got, tc.want)
+		}
+	}
+}

@@ -25,7 +25,7 @@ Targets resolve in this order:
 4. exact full filename among known Gists;
 5. filename stem among known Gists.
 
-An alias identifies a Gist, never a file. An exact filename target carries the requested filename into selection. A stem selects the file with that name; if several files share it, the default selection rules choose between them. Aliases take priority over filenames. Ambiguous targets remain errors and show disambiguators.
+An alias identifies a Gist and, when it stands for a file, that file (see [Aliases](#aliases)). An exact filename target carries the requested filename into selection. A stem selects the file with that name; if several files share it, the default selection rules choose between them. Aliases take priority over filenames. Ambiguous targets remain errors and show disambiguators.
 
 ## `cat`
 
@@ -36,7 +36,7 @@ gixt cat review.md --entry review.md
 gixt cat review --all
 ```
 
-Each target is resolved independently and processed in command-line order. A Gist target emits all files in lexical order. A filename or stem target emits only the matching file; add `--all` to emit the whole Gist. `--entry` is valid only with one target.
+Each target is resolved independently and processed in command-line order. A Gist target emits all files in lexical order. A filename or stem target, or an alias that stands for a file, emits only that file; add `--all` to emit the whole Gist. `--entry` is valid only with one target.
 
 `cat` writes selected bytes directly to stdout. It adds no headers, separators, or newlines, and it never executes code or checks trust. Diagnostics and warnings go to stderr, so binary output and shell pipelines remain safe.
 
@@ -59,7 +59,7 @@ gixt run --python .venv/bin/python script.py
 Entry selection order is:
 
 1. explicit `--entry`;
-2. filename or stem given as the target; steps 3–6 choose between files sharing a stem;
+2. filename or stem given as the target, or the file its alias stands for; steps 3–6 choose between files sharing a stem;
 3. `main.*`;
 4. `index.*`;
 5. a platform shell variant when candidates share a basename;
@@ -78,11 +78,24 @@ gixt run review.sh
 # Stem target: selects review.sh, or the platform's variant if there are several
 gixt run review
 
-# Alias identifies the Gist; --entry identifies the file
+# --entry selects a file regardless of the alias
 gixt run --entry review.sh review-prompt
 ```
 
-Use `gixt add <target> --as <name>` to remember an alias. Aliases are globally unique; use `--entry` to select files within the aliased Gist.
+### Aliases
+
+Use `gixt add <target> --as <name>` to remember an alias. Aliases are globally unique, and each Gist has at most one. This is useful when several Gists have a file with the same name, such as `main.sh`.
+
+```sh
+# Save a file with the alias, explicitly or by naming it in the target
+gixt add <id> --as tidy --entry clean.sh
+gixt add owner/clean.sh --as tidy
+gixt run tidy                        # runs clean.sh
+```
+
+An alias stands for the file saved with it; otherwise for the Gist's file of the same name, with or without the extension; otherwise for the whole Gist. `gixt run <target> --as <name>` saves the file the same way. Choosing a new alias discards the old alias's file. `--entry` on `run` or `cat` selects another file for that command only.
+
+### Remembered gists
 
 Forget remembered entries with `gixt remove <target>`, or remove an owner's local entries with `gixt remove --owner <owner> --yes`.
 

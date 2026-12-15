@@ -16,8 +16,9 @@ import (
 // from the user's target, when there is one.
 type ResolvedTarget struct {
 	GistID string
-	// RequestedName is the filename or stem the target named. It is empty when
-	// the target was an ID, URL, or alias, which identify only the gist.
+	// RequestedName is the filename or stem the target named, directly or through
+	// an alias that stands for a file. It is empty when the target identifies
+	// only the gist.
 	RequestedName string
 }
 
@@ -131,7 +132,23 @@ func resolvedOrAmbiguous(input string, matches []known.Entry, requested string) 
 			Candidates: disambiguators(input, matches),
 		}
 	}
+	if requested == "" {
+		requested = aliasFile(matches[0])
+	}
 	return ResolvedTarget{GistID: matches[0].ID, RequestedName: requested}, nil
+}
+
+// aliasFile returns the filename or stem an entry's alias stands for: the file
+// saved with it, else the alias itself when it names one of the gist's files.
+// It is empty when the alias stands for the whole gist.
+func aliasFile(e known.Entry) string {
+	if e.AliasFile != "" {
+		return e.AliasFile
+	}
+	if e.Alias != "" && (hasExactFilename(e, e.Alias) || hasFilenameStem(e, e.Alias)) {
+		return e.Alias
+	}
+	return ""
 }
 
 func entriesByAlias(entries []known.Entry, input string) []known.Entry {

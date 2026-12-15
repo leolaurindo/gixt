@@ -105,13 +105,14 @@ type listItem struct {
 func listItems(entries []known.Entry, remote bool) []listItem {
 	items := make([]listItem, len(entries))
 	for i, e := range entries {
-		// SelectEntry is what `run` uses; it only fails for a gist without files.
-		entrypoint, _ := SelectEntry(e.Filenames, "")
+		// This is how `run` selects a file. It fails, leaving entrypoint empty, for
+		// a gist without files or an alias whose file is gone.
+		entrypoint, _ := selectFile(e.Filenames, "", aliasFile(e))
 		headline := listHeadline(e.Filenames, entrypoint)
 		item := listItem{entry: e, name: listName(entries, e, headline, remote)}
 		if e.Alias != "" && entrypoint != "" {
 			item.files = append(item.files, "  "+entrypoint+" (default)")
-			headline = entrypoint
+			headline = entrypoint // already listed
 		}
 		files := append([]string(nil), e.Filenames...)
 		sort.Strings(files)

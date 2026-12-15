@@ -140,8 +140,9 @@ func TestCatTargetNameSelectsFile(t *testing.T) {
 		{"", "clean", true, "build.py;clean.sh;"},
 		{"", "clean.sh", true, "build.py;clean.sh;"},
 		{"", id, false, "build.py;clean.sh;"},
-		// An alias wins over a filename stem and names the whole gist.
-		{"clean", "clean", false, "build.py;clean.sh;"},
+		// An alias stands for the file it names, if any, else the whole gist.
+		{"clean", "clean", false, "clean.sh;"},
+		{"tidy", "tidy", false, "build.py;clean.sh;"},
 	} {
 		st := known.Store{Entries: []known.Entry{{ID: id, Owner: "me", Alias: tc.alias, Filenames: files}}}
 		if err := known.Save(paths.KnownFile, st); err != nil {
