@@ -149,7 +149,7 @@ func TestListHeadlinePrefersScripts(t *testing.T) {
 		files []string
 		want  string
 	}{
-		{[]string{"README.md", "tool.py", "deploy.sh"}, "deploy.sh"},
+		{[]string{"README.md", "deploy.sh"}, "deploy.sh"},
 		{[]string{"build.py", "clean.sh"}, "build.py"},
 		{[]string{"deploy", "helper.py"}, "deploy"},
 		{[]string{"README.md", "notes.txt"}, "README.md"},
@@ -179,5 +179,20 @@ func TestListShowsWhatEachNameRuns(t *testing.T) {
 		if got := strings.Join(append([]string{item.label}, item.files...), "|"); got != tc.want {
 			t.Errorf("got %q, want %q", got, tc.want)
 		}
+	}
+}
+
+func TestChooseRunnablePrefersNativeShell(t *testing.T) {
+	files := []string{"a.ps1", "b.py", "c.sh"}
+	for goos, want := range map[string]string{"linux": "c.sh", "darwin": "c.sh", "windows": "a.ps1"} {
+		if got := chooseRunnable(files, goos); got != want {
+			t.Errorf("chooseRunnable on %s = %q, want %q", goos, got, want)
+		}
+	}
+	if got := chooseRunnable([]string{"README.md", "b.py", "c.sh"}, "windows"); got != "b.py" {
+		t.Errorf("expected Python before a Unix script on Windows, got %q", got)
+	}
+	if got := chooseRunnable([]string{"README.md"}, "linux"); got != "" {
+		t.Errorf("expected no runnable file, got %q", got)
 	}
 }
