@@ -92,11 +92,12 @@ func listOwner(cmd *cobra.Command, client *gist.Client, owner string, limit int,
 	return items, nil
 }
 
-// listItem is one gist in the list: the name to run it by and, beneath it, the
-// indented lines for the files that name does not show.
+// listItem is one gist in the list: the name to run it by, that name as
+// displayed and, beneath it, the indented lines for the gist's other files.
 type listItem struct {
 	entry known.Entry
 	name  string
+	label string
 	files []string
 }
 
@@ -105,21 +106,26 @@ type listItem struct {
 func listItems(entries []known.Entry, remote bool) []listItem {
 	items := make([]listItem, len(entries))
 	for i, e := range entries {
-		// This is how `run` selects a file. It fails, leaving entrypoint empty, for
-		// a gist without files or an alias whose file is gone.
-		entrypoint, _ := selectFile(e.Filenames, "", aliasFile(e))
-		headline := listHeadline(e.Filenames, entrypoint)
+		// Only a gist without files has no default file.
+		defaultFile, _ := SelectEntry(e.Filenames, "")
+		headline := listHeadline(e.Filenames, defaultFile)
 		item := listItem{entry: e, name: listName(entries, e, headline, remote)}
-		if e.Alias != "" && entrypoint != "" {
-			item.files = append(item.files, "  "+entrypoint+" (default)")
-			headline = entrypoint // already listed
+		item.label = item.name
+		if e.Alias != "" {
+			headline = "" // the alias hides it, so list every file
+			item.label += aliasFileLabel(e)
 		}
 		files := append([]string(nil), e.Filenames...)
 		sort.Strings(files)
 		for _, file := range files {
-			if file != headline {
-				item.files = append(item.files, "  "+file)
+			if file == headline {
+				continue
 			}
+			line := "  " + file
+			if file == defaultFile {
+				line += " (default)"
+			}
+			item.files = append(item.files, line)
 		}
 		items[i] = item
 	}
@@ -134,6 +140,23 @@ func listItems(entries []known.Entry, remote bool) []listItem {
 		return a.entry.ID < b.entry.ID
 	})
 	return items
+}
+
+// aliasFileLabel shows the file an alias stands for, as opposed to the gist's
+// default file. A single-file gist needs no such distinction.
+func aliasFileLabel(e known.Entry) string {
+	name := aliasFile(e)
+	if name == "" {
+		return ""
+	}
+	file, err := selectFile(e.Filenames, "", name)
+	if err != nil {
+		return " (" + name + ", missing)"
+	}
+	if len(e.Filenames) == 1 {
+		return ""
+	}
+	return " (" + file + ")"
 }
 
 // listHeadline picks the file that names a gist without an alias: the one `run`
@@ -229,7 +252,7 @@ func renderList(w io.Writer, items []listItem, color, verbose bool, tableWidth i
 		if owner != "" {
 			owner = "@" + owner
 		}
-		rows[i] = []string{item.name, owner}
+		rows[i] = []string{item.label, owner}
 		if verbose {
 			updated := "-"
 			if !e.UpdatedAt.IsZero() {

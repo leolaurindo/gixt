@@ -104,9 +104,9 @@ func TestListNestsFilesAndSortsByName(t *testing.T) {
 alice/setup.py         @alice
 Backup.py              @zed
   NOTES.md
-deploy                 @leo
-  deploy.sh (default)
-  README.md
+deploy (deploy.sh)     @leo
+  README.md (default)
+  deploy.sh
   rollback.sh
 leo/setup.py           @leo
 `
@@ -158,6 +158,29 @@ func TestListHeadlinePrefersScripts(t *testing.T) {
 		entry := known.Entry{ID: "1", Filenames: tc.files}
 		if got := listItems([]known.Entry{entry}, false)[0].name; got != tc.want {
 			t.Errorf("headline for %v = %q, want %q", tc.files, got, tc.want)
+		}
+	}
+}
+
+func TestListSeparatesAliasFileFromDefault(t *testing.T) {
+	files := []string{"z.sh", "a.py", "main.sh"}
+	nested := "  a.py\n  main.sh (default)\n  z.sh\n"
+	for _, tc := range []struct {
+		entry known.Entry
+		want  string
+	}{
+		{known.Entry{Alias: "tidy", Filenames: files}, "tidy\n" + nested},
+		{known.Entry{Alias: "tidy", AliasFile: "z.sh", Filenames: files}, "tidy (z.sh)\n" + nested},
+		{known.Entry{Alias: "tidy", AliasFile: "gone.sh", Filenames: files}, "tidy (gone.sh, missing)\n" + nested},
+		{known.Entry{Alias: "tool", Filenames: []string{"tool.py"}}, "tool\n  tool.py (default)\n"},
+		// Without an alias, the default file is marked when it is not on top.
+		{known.Entry{Filenames: []string{"README.md", "run.sh"}}, "run.sh\n  README.md (default)\n"},
+	} {
+		tc.entry.ID = "1"
+		item := listItems([]known.Entry{tc.entry}, false)[0]
+		got := item.label + "\n" + strings.Join(item.files, "\n") + "\n"
+		if got != tc.want {
+			t.Errorf("got:\n%s\nwant:\n%s", got, tc.want)
 		}
 	}
 }
