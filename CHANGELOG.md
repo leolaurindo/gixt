@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- `gixt list` draws tree branches for a gist's other files instead of plain indentation.
+
 ## [0.6.0] - 2026-12-15
 
 ### Added

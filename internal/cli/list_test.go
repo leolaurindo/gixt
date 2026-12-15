@@ -103,10 +103,10 @@ func TestListNestsFilesAndSortsByName(t *testing.T) {
 	want := `NAME                OWNER
 alice/setup.py      @alice
 Backup.py           @zed
-  NOTES.md
+  └─ NOTES.md
 deploy (deploy.sh)  @leo
-  README.md
-  rollback.sh
+  ├─ README.md
+  └─ rollback.sh
 leo/setup.py        @leo
 `
 	if got := renderPlain(t, entries, false, false); got != want {
@@ -139,7 +139,7 @@ func TestRemoteListNamesIncludeOwner(t *testing.T) {
 
 func TestVerboseListNestsFilesAfterDescription(t *testing.T) {
 	got := renderPlain(t, []known.Entry{{ID: "1", Owner: "sam", Description: "Deploys", Filenames: []string{"a.sh", "b.md"}}}, false, true)
-	if !strings.HasSuffix(got, "Deploys\n  b.md\n") {
+	if !strings.HasSuffix(got, "Deploys\n  └─ b.md\n") {
 		t.Fatalf("unexpected verbose nesting: %q", got)
 	}
 }
@@ -167,12 +167,12 @@ func TestListShowsWhatEachNameRuns(t *testing.T) {
 		entry known.Entry
 		want  string
 	}{
-		{known.Entry{Alias: "site", Filenames: files}, "site (main.sh)|  a.py|  z.sh"},
-		{known.Entry{Alias: "tidy", AliasFile: "z.sh", Filenames: files}, "tidy (z.sh)|  a.py|  main.sh"},
-		{known.Entry{Alias: "tidy", AliasFile: "gone.sh", Filenames: files}, "tidy (gone.sh, missing)|  a.py|  main.sh|  z.sh"},
+		{known.Entry{Alias: "site", Filenames: files}, "site (main.sh)|  ├─ a.py|  └─ z.sh"},
+		{known.Entry{Alias: "tidy", AliasFile: "z.sh", Filenames: files}, "tidy (z.sh)|  ├─ a.py|  └─ main.sh"},
+		{known.Entry{Alias: "tidy", AliasFile: "gone.sh", Filenames: files}, "tidy (gone.sh, missing)|  ├─ a.py|  ├─ main.sh|  └─ z.sh"},
 		{known.Entry{Alias: "tool", Filenames: []string{"tool.py"}}, "tool (tool.py)"},
 		{known.Entry{Alias: "bare"}, "bare"},
-		{known.Entry{Filenames: []string{"README.md", "run.sh"}}, "run.sh|  README.md"},
+		{known.Entry{Filenames: []string{"README.md", "run.sh"}}, "run.sh|  └─ README.md"},
 	} {
 		tc.entry.ID = "1"
 		item := listItems([]known.Entry{tc.entry}, false)[0]
