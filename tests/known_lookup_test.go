@@ -46,3 +46,15 @@ func TestUpsertReplacesById(t *testing.T) {
 		t.Fatalf("expected new entry appended, got %d", len(st.Entries))
 	}
 }
+
+func TestUpsertKeepsAliasUnlessReplaced(t *testing.T) {
+	st := known.Store{Entries: []known.Entry{{ID: "id1", Alias: "deploy", Pin: "abc"}}}
+	known.Upsert(&st, known.Entry{ID: "id1"})
+	if got := st.Entries[0]; got.Alias != "deploy" || got.Pin != "abc" {
+		t.Fatalf("expected alias and pin to survive, got %+v", got)
+	}
+	known.Upsert(&st, known.Entry{ID: "id1", Alias: "ship"})
+	if got := st.Entries[0].Alias; got != "ship" {
+		t.Fatalf("expected new alias, got %q", got)
+	}
+}

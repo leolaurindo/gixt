@@ -4,6 +4,10 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"sort"
 	"strings"
 	"unicode/utf8"
 
@@ -44,7 +48,7 @@ func listGists(cmd *cobra.Command, args []string) error {
 		if err != nil {
 			return err
 		}
-		return writeList(st.Sorted(), verbose)
+		return writeList(listItems(st.Entries, false), verbose)
 	}
 	if cmd.Flags().Changed("limit") && all {
 		return fmt.Errorf("--limit and --all are mutually exclusive")
@@ -66,7 +70,7 @@ func listGists(cmd *cobra.Command, args []string) error {
 	for _, item := range items {
 		entries = append(entries, toKnownEntryFromList(item))
 	}
-	return writeList(known.Store{Entries: entries}.Sorted(), verbose)
+	return writeList(listItems(entries, true), verbose)
 }
 
 func listOwner(cmd *cobra.Command, client *gist.Client, owner string, limit int, all bool) ([]gist.ListItem, error) {
@@ -88,7 +92,109 @@ func listOwner(cmd *cobra.Command, client *gist.Client, owner string, limit int,
 	return items, nil
 }
 
-func writeList(entries []known.Entry, verbose bool) error {
+// listItem is one gist in the list: the name to run it by and, beneath it, the
+// indented lines for the files that name does not show.
+type listItem struct {
+	entry known.Entry
+	name  string
+	files []string
+}
+
+// listItems names each gist and sorts by that name, then owner, then ID.
+// Remote gists may not be remembered, so their names always carry the owner.
+func listItems(entries []known.Entry, remote bool) []listItem {
+	items := make([]listItem, len(entries))
+	for i, e := range entries {
+		// SelectEntry is what `run` uses; it only fails for a gist without files.
+		entrypoint, _ := SelectEntry(e.Filenames, "")
+		headline := listHeadline(e.Filenames, entrypoint)
+		item := listItem{entry: e, name: listName(entries, e, headline, remote)}
+		if e.Alias != "" && entrypoint != "" {
+			item.files = append(item.files, "  "+entrypoint+" (default)")
+			headline = entrypoint
+		}
+		files := append([]string(nil), e.Filenames...)
+		sort.Strings(files)
+		for _, file := range files {
+			if file != headline {
+				item.files = append(item.files, "  "+file)
+			}
+		}
+		items[i] = item
+	}
+	sort.Slice(items, func(i, j int) bool {
+		a, b := items[i], items[j]
+		if x, y := strings.ToLower(a.name), strings.ToLower(b.name); x != y {
+			return x < y
+		}
+		if x, y := strings.ToLower(a.entry.Owner), strings.ToLower(b.entry.Owner); x != y {
+			return x < y
+		}
+		return a.entry.ID < b.entry.ID
+	})
+	return items
+}
+
+// listHeadline picks the file that names a gist without an alias: the one `run`
+// selects by default, unless that is a document or data file beside a script.
+// It affects only the list; running the printed filename selects that file.
+func listHeadline(files []string, entrypoint string) string {
+	if filepath.Ext(entrypoint) == "" || chooseRunnable([]string{entrypoint}, runtime.GOOS) != "" {
+		return entrypoint
+	}
+	sorted := append([]string(nil), files...)
+	sort.Strings(sorted)
+	if chosen := chooseRunnable(sorted, runtime.GOOS); chosen != "" {
+		return chosen
+	}
+	return entrypoint
+}
+
+// chooseRunnable picks the most likely script by extension. Native shell scripts come
+// first, other platforms' shell scripts last; ties keep the order of files.
+func chooseRunnable(files []string, goos string) string {
+	unixShell := []string{".sh", ".bash", ".zsh"}
+	windowsShell := []string{".ps1", ".bat", ".cmd"}
+	native, foreign := unixShell, windowsShell
+	if goos == "windows" {
+		native, foreign = windowsShell, unixShell
+	}
+	groups := [][]string{native, {".py"}, {".js"}, {".ts"}, {".go"}, {".rb"}, {".pl"}, {".php"}, foreign}
+	for _, exts := range groups {
+		for _, filename := range files {
+			if slices.Contains(exts, strings.ToLower(filepath.Ext(filename))) {
+				return filename
+			}
+		}
+	}
+	return ""
+}
+
+// listName returns the alias, or the filename qualified as far as needed to
+// resolve to this gist: filename, owner/filename, then filename with gist ID.
+func listName(entries []known.Entry, e known.Entry, filename string, remote bool) string {
+	if e.Alias != "" {
+		return e.Alias
+	}
+	if filename == "" {
+		return "(unnamed)"
+	}
+	var candidates []string
+	if !remote {
+		candidates = append(candidates, filename)
+	}
+	if e.Owner != "" {
+		candidates = append(candidates, e.Owner+"/"+filename)
+	}
+	for _, candidate := range candidates {
+		if matches, _ := matchKnown(entries, candidate); len(matches) == 1 && matches[0].ID == e.ID {
+			return candidate
+		}
+	}
+	return filename + " [" + e.ID + "]"
+}
+
+func writeList(items []listItem, verbose bool) error {
 	isTTY := term.IsTerminal(int(os.Stdout.Fd()))
 	color := isTTY && os.Getenv("NO_COLOR") == ""
 	tableWidth := 100
@@ -97,33 +203,32 @@ func writeList(entries []known.Entry, verbose bool) error {
 			tableWidth = width
 		}
 	}
-	return renderList(os.Stdout, entries, color, verbose, tableWidth)
+	return renderList(os.Stdout, items, color, verbose, tableWidth)
 }
 
-func renderList(w io.Writer, entries []known.Entry, color, verbose bool, tableWidth int) error {
+func renderList(w io.Writer, items []listItem, color, verbose bool, tableWidth int) error {
 	headers := []string{"NAME", "OWNER"}
 	if verbose {
 		headers = append(headers, "ID", "UPDATED", "DESCRIPTION")
 	}
-	rows := make([][]string, len(entries))
+	rows := make([][]string, len(items))
 	widths := make([]int, len(headers))
 	for i, header := range headers {
 		widths[i] = utf8.RuneCountInString(header)
 	}
-	descriptions := make([][]string, len(entries))
-	for i, e := range entries {
-		name := e.Alias
-		if name == "" && len(e.Filenames) > 0 {
-			name = e.Filenames[0]
-		}
-		if name == "" {
-			name = "(unnamed)"
+	descriptions := make([][]string, len(items))
+	for i, item := range items {
+		e := item.entry
+		for _, file := range item.files {
+			if width := utf8.RuneCountInString(file); width > widths[0] {
+				widths[0] = width
+			}
 		}
 		owner := e.Owner
 		if owner != "" {
 			owner = "@" + owner
 		}
-		rows[i] = []string{name, owner}
+		rows[i] = []string{item.name, owner}
 		if verbose {
 			updated := "-"
 			if !e.UpdatedAt.IsZero() {
@@ -146,8 +251,8 @@ func renderList(w io.Writer, entries []known.Entry, color, verbose bool, tableWi
 		if descriptionWidth < widths[len(widths)-1] {
 			descriptionWidth = widths[len(widths)-1]
 		}
-		for i, e := range entries {
-			description := strings.Join(strings.Fields(e.Description), " ")
+		for i, item := range items {
+			description := strings.Join(strings.Fields(item.entry.Description), " ")
 			descriptions[i] = wrapDescription(description, descriptionWidth)
 			for _, line := range descriptions[i] {
 				if width := utf8.RuneCountInString(line); width > widths[len(widths)-1] {
@@ -183,19 +288,24 @@ func renderList(w io.Writer, entries []known.Entry, color, verbose bool, tableWi
 		return err
 	}
 	for i, row := range rows {
-		if !verbose {
-			if err := drawRow(row, true); err != nil {
-				return err
-			}
-			continue
+		lines := []string{""}
+		if verbose {
+			lines = descriptions[i]
 		}
-		for lineIndex, description := range descriptions[i] {
+		for lineIndex, description := range lines {
 			values := make([]string, len(headers))
 			if lineIndex == 0 {
 				copy(values, row)
 			}
-			values[len(values)-1] = description
+			if verbose {
+				values[len(values)-1] = description
+			}
 			if err := drawRow(values, lineIndex == 0); err != nil {
+				return err
+			}
+		}
+		for _, file := range items[i].files {
+			if _, err := fmt.Fprintln(w, file); err != nil {
 				return err
 			}
 		}

@@ -83,11 +83,15 @@ func filenameMatches(targetLower, filename string) bool {
 	return targetLower == base || targetLower == full
 }
 
-// Upsert adds or replaces the entry for a gist ID.
+// Upsert adds or replaces the entry for a gist ID. The existing pin is always
+// kept; the existing alias is kept unless e brings its own.
 func Upsert(s *Store, e Entry) {
 	for i := range s.Entries {
 		if s.Entries[i].ID == e.ID {
 			e.Pin = s.Entries[i].Pin
+			if e.Alias == "" {
+				e.Alias = s.Entries[i].Alias
+			}
 			s.Entries[i] = e
 			return
 		}

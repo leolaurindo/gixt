@@ -36,7 +36,7 @@ Commands:
 - `gixt remove <target>` — forget a gist.
 - `gixt add mine` — remember all Gists owned by the authenticated user.
 - `gixt remove --owner <login> --yes` — forget all of an owner's local entries.
-- `gixt list` — list remembered Gists.
+- `gixt list` — list remembered Gists by name, with their other files indented beneath.
 - `gixt list <owner> --limit 30` — list an owner's remote Gists without remembering them.
 - `gixt pin <target> [<sha>]` — validate and pin a gist revision; `gixt run` uses it by default.
 - `gixt pin list` / `gixt pin remove <target>` / `gixt pin clear` — manage pins.

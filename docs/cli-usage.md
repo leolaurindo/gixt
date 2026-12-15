@@ -86,6 +86,21 @@ Forget remembered entries with `gixt remove <target>`, or remove an owner's loca
 
 List remembered entries with `gixt list`, or inspect an owner's remote Gists with `gixt list <owner> --limit 30`. Add `--verbose` to show full IDs, update dates, and descriptions wrapped to the available table width.
 
+```text
+NAME                   OWNER
+alice/setup.py         @alice
+backup.py              @leo
+deploy                 @leo
+  build.sh (default)
+  deploy.sh
+  rollback.sh
+leo/setup.py           @leo
+```
+
+Each top-level name is one Gist, sorted by name. It is the alias, or the file `gixt run` selects by default; if that is a document or data file beside a script, the script is shown instead. When a filename alone would be ambiguous, it is shown as `owner/filename`; if that is ambiguous too, the Gist ID follows in brackets, and the ID is the target to use. Names in an owner's remote list always include the owner.
+
+Indented lines are the Gist's other files. Under an alias, `(default)` marks the file that `gixt run <alias>` selects. Run another file with `gixt run <name> --entry <filename>`.
+
 ## Create and update gists
 
 ```sh

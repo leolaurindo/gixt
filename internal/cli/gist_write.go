@@ -83,14 +83,7 @@ func readUploadFiles(paths []string) (map[string]string, error) {
 
 func recordWrittenGist(cmd *cobra.Command, paths config.Paths, g gist.Gist) error {
 	if err := saveKnown(paths, func(s *known.Store) {
-		alias := ""
-		for _, entry := range s.Entries {
-			if entry.ID == g.ID {
-				alias = entry.Alias
-				break
-			}
-		}
-		known.Upsert(s, toKnownEntry(g, alias))
+		known.Upsert(s, toKnownEntry(g, ""))
 	}); err != nil {
 		return fmt.Errorf("gist saved at %s, but local metadata update failed: %w", g.HTMLURL, err)
 	}

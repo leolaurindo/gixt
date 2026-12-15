@@ -62,23 +62,14 @@ func ResolveTarget(ctx context.Context, input string, paths config.Paths, allowN
 		return ResolvedTarget{}, err
 	}
 
-	if matches := entriesByAlias(st.Entries, input); len(matches) > 0 {
-		return resolvedOrAmbiguous(input, matches, "")
+	if matches, requested := matchKnown(st.Entries, input); len(matches) > 0 {
+		return resolvedOrAmbiguous(input, matches, requested)
 	}
 
 	if strings.Contains(input, "/") && !strings.Contains(input, "://") {
 		parts := strings.SplitN(input, "/", 2)
 		if parts[0] == "" || parts[1] == "" {
 			return ResolvedTarget{}, targetNotFound(input, "target must use owner/name", true)
-		}
-		matches, requested := matchOwnerName(st.Entries, parts[0], parts[1])
-		if len(matches) > 0 {
-			return resolvedOrAmbiguous(input, matches, requested)
-		}
-		// A slash can also be part of an exact filename path. A known local
-		// filename is unambiguous and avoids an unnecessary owner lookup.
-		if matches, requested := matchFilename(st.Entries, input); len(matches) > 0 {
-			return resolvedOrAmbiguous(input, matches, requested)
 		}
 		if !allowNetwork {
 			return ResolvedTarget{}, targetNotFound(input,
@@ -96,12 +87,28 @@ func ResolveTarget(ctx context.Context, input string, paths config.Paths, allowN
 			fmt.Sprintf("could not find %q among %s's gists", parts[1], parts[0]), true)
 	}
 
-	if matches, requested := matchFilename(st.Entries, input); len(matches) > 0 {
-		return resolvedOrAmbiguous(input, matches, requested)
-	}
-
 	return ResolvedTarget{}, targetNotFound(input,
 		fmt.Sprintf("could not resolve %q as a gist id, URL, owner/gist, or known name (run `gixt add <target> --as <name>` to remember it)", input), true)
+}
+
+// matchKnown finds the remembered gists a name refers to, without the network:
+// alias, owner/name, exact filename, then filename stem. `list` uses it too, so
+// the names it prints are the names that resolve.
+func matchKnown(entries []known.Entry, input string) ([]known.Entry, string) {
+	if matches := entriesByAlias(entries, input); len(matches) > 0 {
+		return matches, ""
+	}
+	if owner, name, ok := strings.Cut(input, "/"); ok && !strings.Contains(input, "://") {
+		if owner == "" || name == "" {
+			return nil, ""
+		}
+		if matches, requested := matchOwnerName(entries, owner, name); len(matches) > 0 {
+			return matches, requested
+		}
+		// A slash can also be part of an exact filename path. A known local
+		// filename is unambiguous and avoids an unnecessary owner lookup.
+	}
+	return matchFilename(entries, input)
 }
 
 // resolveTarget is retained for commands that only need the gist identity.
