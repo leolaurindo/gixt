@@ -46,3 +46,33 @@ func TestUpsertReplacesById(t *testing.T) {
 		t.Fatalf("expected new entry appended, got %d", len(st.Entries))
 	}
 }
+
+func TestUpsertKeepsAliasUnlessReplaced(t *testing.T) {
+	st := known.Store{Entries: []known.Entry{{ID: "id1", Alias: "deploy", Pin: "abc"}}}
+	known.Upsert(&st, known.Entry{ID: "id1"})
+	if got := st.Entries[0]; got.Alias != "deploy" || got.Pin != "abc" {
+		t.Fatalf("expected alias and pin to survive, got %+v", got)
+	}
+	known.Upsert(&st, known.Entry{ID: "id1", Alias: "ship"})
+	if got := st.Entries[0].Alias; got != "ship" {
+		t.Fatalf("expected new alias, got %q", got)
+	}
+}
+
+func TestUpsertKeepsAliasFileWithItsAlias(t *testing.T) {
+	for _, tc := range []struct {
+		update known.Entry
+		want   string
+	}{
+		{known.Entry{ID: "id1"}, "clean.sh"},
+		{known.Entry{ID: "id1", Alias: "tidy"}, "clean.sh"},
+		{known.Entry{ID: "id1", Alias: "tidy", AliasFile: "build.py"}, "build.py"},
+		{known.Entry{ID: "id1", Alias: "other"}, ""},
+	} {
+		st := known.Store{Entries: []known.Entry{{ID: "id1", Alias: "tidy", AliasFile: "clean.sh"}}}
+		known.Upsert(&st, tc.update)
+		if got := st.Entries[0].AliasFile; got != tc.want {
+			t.Errorf("%+v: alias file %q, want %q", tc.update, got, tc.want)
+		}
+	}
+}

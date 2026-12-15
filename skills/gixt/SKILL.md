@@ -7,17 +7,33 @@ description: Use when the user explicitly asks to use the gixt CLI. Retrieve pro
 
 Use `gixt` to retrieve gist content to be read as text or
 to explicitly run gists as scripts.
-Targets can be aliases, gist IDs, URLs, or `owner/gist`.
+Targets can be aliases, gist IDs, URLs, filenames of known gists (with or without
+the extension), or `owner/filename`.
 
 ## Common commands
 
 ```sh
-gixt list                         # List known gists
+gixt list                         # List known gists and their files
 gixt cat <target>                 # Retrieve content
+gixt cat <target> --all           # Retrieve every file in the gist
 gixt gist show <target>           # Inspect metadata
 gixt run --dry-run <target>       # Preview execution
 gixt run <target> -- <args>        # Execute a script
 gixt pin <target>                 # Pin the current revision
+```
+
+## Which file a target selects
+
+- A filename or stem selects that file: `clean` selects `clean.sh`.
+- An alias selects the file it stands for, if any. Aliases take priority over filenames.
+- Otherwise the target is the whole gist: `cat` prints every file and `run` uses the default file. IDs and URLs always work this way.
+- `--entry <filename>` selects an exact file.
+
+In `gixt list`, `tidy (z.sh)` means `gixt run tidy` runs `z.sh`; indented lines are the gist's other files. If a name is ambiguous, use `owner/filename` or the gist ID.
+
+```sh
+gixt add <target> --as <alias>                     # Alias a gist
+gixt add <target> --as <alias> --entry <filename>  # Alias one file in it
 ```
 
 Use `gixt --help` or `gixt <command> --help` for other options.
@@ -36,7 +52,7 @@ Local basenames become gist filenames. Updates add or replace supplied files and
 `gixt gist delete <target>` permanently deletes the entire remote gist and forgets its local registration. It prompts by default; use `--yes` for explicitly authorized non-interactive deletion. `gixt remove <target>` only forgets the local registration.
 
 - Text: use descriptive `.md` or `.txt` filenames; retrieve with `gixt cat`.
-- Scripts: use the appropriate extension (e.g. `.py`, `.sh`) and a shebang where needed; execute with `gixt run`. For multi-file gists, use `--entry <filename>` to select the script.
+- Scripts: use the appropriate extension (e.g. `.py`, `.sh`) and a shebang where needed; execute with `gixt run`. For multi-file gists, name the script in the target or use `--entry <filename>`.
 
 ## Rules
 

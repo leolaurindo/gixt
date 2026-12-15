@@ -19,6 +19,7 @@ type catOptions struct {
 	noCache bool
 	ref     string
 	entry   string
+	all     bool
 }
 
 func addCatFlags(fs *pflag.FlagSet) {
@@ -26,6 +27,7 @@ func addCatFlags(fs *pflag.FlagSet) {
 	fs.Bool("no-cache", false, "download to a temporary directory and remove it afterwards")
 	fs.String("ref", "", "read a specific gist revision")
 	fs.StringP("entry", "e", "", "read this exact gist file")
+	fs.Bool("all", false, "read every file in the gist, even when the target names one")
 }
 
 func newCatCmd() *cobra.Command {
@@ -46,11 +48,15 @@ func catFlagsOf(cmd *cobra.Command) catOptions {
 		noCache: mustBool(cmd, "no-cache") || os.Getenv("GIXT_NO_CACHE") != "",
 		ref:     mustString(cmd, "ref"),
 		entry:   mustString(cmd, "entry"),
+		all:     mustBool(cmd, "all"),
 	}
 }
 
 func catTargets(cmd *cobra.Command, args []string) error {
 	o := catFlagsOf(cmd)
+	if o.all && o.entry != "" {
+		return fmt.Errorf("--all and --entry are mutually exclusive")
+	}
 	if o.entry != "" && len(args) != 1 {
 		return fmt.Errorf("--entry requires exactly one target")
 	}
@@ -79,12 +85,9 @@ func catOne(cmd *cobra.Command, paths config.Paths, client *gist.Client, target 
 	}
 	defer artifact.close()
 
-	requested := o.entry
-	if requested == "" {
-		requested = artifact.resolved.RequestedFile
-	}
-	if requested != "" {
-		entry, err := SelectEntry(artifact.meta.Files, requested)
+	name := artifact.resolved.RequestedName
+	if !o.all && (o.entry != "" || name != "") {
+		entry, err := selectFile(artifact.meta.Files, o.entry, name)
 		if err != nil {
 			return err
 		}

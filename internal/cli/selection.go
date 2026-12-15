@@ -48,6 +48,22 @@ func SelectEntry(files []string, requested string) (string, error) {
 	return sorted[0], nil
 }
 
+// selectFile applies an explicit --entry, else the filename or stem the target
+// named, else the default selection. Files sharing the stem are chosen between
+// by the default rules.
+func selectFile(files []string, entry, name string) (string, error) {
+	if entry != "" || name == "" {
+		return SelectEntry(files, entry)
+	}
+	if chosen, err := SelectEntry(files, name); err == nil {
+		return chosen, nil
+	}
+	if matches := filesWithStem(files, name); len(matches) > 0 {
+		return SelectEntry(matches, "")
+	}
+	return SelectEntry(files, name)
+}
+
 func filterByPrefix(files []string, prefix string) []string {
 	var out []string
 	for _, filename := range files {

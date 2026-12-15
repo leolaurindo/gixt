@@ -49,3 +49,31 @@ func TestSelectEntryMissingIncludesAvailableFiles(t *testing.T) {
 		t.Fatalf("expected available-file diagnostics, got %v", err)
 	}
 }
+
+func TestSelectFileHonoursTargetName(t *testing.T) {
+	variant := "tool.sh"
+	if runtime.GOOS == "windows" {
+		variant = "tool.bat"
+	}
+	files := []string{"build.py", "clean.sh", "tool.bat", "tool.sh"}
+	for _, tc := range []struct{ entry, name, want string }{
+		{"", "clean", "clean.sh"},
+		{"", "CLEAN", "clean.sh"},
+		{"", "build", "build.py"},
+		{"", "clean.sh", "clean.sh"},
+		{"", "tool", variant},
+		{"", "", variant}, // default rules, unchanged
+		{"build.py", "clean", "build.py"},
+	} {
+		got, err := selectFile(files, tc.entry, tc.name)
+		if err != nil || got != tc.want {
+			t.Errorf("selectFile(entry %q, name %q) = %q, %v; want %q", tc.entry, tc.name, got, err, tc.want)
+		}
+	}
+	// A remembered file may be gone from the fetched revision, and --entry is exact.
+	for _, tc := range []struct{ entry, name string }{{"", "gone"}, {"clean", ""}} {
+		if got, err := selectFile(files, tc.entry, tc.name); err == nil {
+			t.Errorf("selectFile(entry %q, name %q) = %q, want error", tc.entry, tc.name, got)
+		}
+	}
+}

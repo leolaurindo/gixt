@@ -12,11 +12,14 @@ import (
 	"github.com/leolaurindo/gixt/internal/known"
 )
 
-// ResolvedTarget preserves the gist identity and an exact filename inferred
+// ResolvedTarget preserves the gist identity and the filename or stem inferred
 // from the user's target, when there is one.
 type ResolvedTarget struct {
-	GistID        string
-	RequestedFile string
+	GistID string
+	// RequestedName is the filename or stem the target named, directly or through
+	// an alias that stands for a file. It is empty when the target identifies
+	// only the gist.
+	RequestedName string
 }
 
 // TargetNotFoundError identifies a target-resolution miss without conflating
@@ -62,23 +65,14 @@ func ResolveTarget(ctx context.Context, input string, paths config.Paths, allowN
 		return ResolvedTarget{}, err
 	}
 
-	if matches := entriesByAlias(st.Entries, input); len(matches) > 0 {
-		return resolvedOrAmbiguous(input, matches, "")
+	if matches, requested := matchKnown(st.Entries, input); len(matches) > 0 {
+		return resolvedOrAmbiguous(input, matches, requested)
 	}
 
 	if strings.Contains(input, "/") && !strings.Contains(input, "://") {
 		parts := strings.SplitN(input, "/", 2)
 		if parts[0] == "" || parts[1] == "" {
 			return ResolvedTarget{}, targetNotFound(input, "target must use owner/name", true)
-		}
-		matches, requested := matchOwnerName(st.Entries, parts[0], parts[1])
-		if len(matches) > 0 {
-			return resolvedOrAmbiguous(input, matches, requested)
-		}
-		// A slash can also be part of an exact filename path. A known local
-		// filename is unambiguous and avoids an unnecessary owner lookup.
-		if matches, requested := matchFilename(st.Entries, input); len(matches) > 0 {
-			return resolvedOrAmbiguous(input, matches, requested)
 		}
 		if !allowNetwork {
 			return ResolvedTarget{}, targetNotFound(input,
@@ -96,12 +90,28 @@ func ResolveTarget(ctx context.Context, input string, paths config.Paths, allowN
 			fmt.Sprintf("could not find %q among %s's gists", parts[1], parts[0]), true)
 	}
 
-	if matches, requested := matchFilename(st.Entries, input); len(matches) > 0 {
-		return resolvedOrAmbiguous(input, matches, requested)
-	}
-
 	return ResolvedTarget{}, targetNotFound(input,
 		fmt.Sprintf("could not resolve %q as a gist id, URL, owner/gist, or known name (run `gixt add <target> --as <name>` to remember it)", input), true)
+}
+
+// matchKnown finds the remembered gists a name refers to, without the network:
+// alias, owner/name, exact filename, then filename stem. `list` uses it too, so
+// the names it prints are the names that resolve.
+func matchKnown(entries []known.Entry, input string) ([]known.Entry, string) {
+	if matches := entriesByAlias(entries, input); len(matches) > 0 {
+		return matches, ""
+	}
+	if owner, name, ok := strings.Cut(input, "/"); ok && !strings.Contains(input, "://") {
+		if owner == "" || name == "" {
+			return nil, ""
+		}
+		if matches, requested := matchOwnerName(entries, owner, name); len(matches) > 0 {
+			return matches, requested
+		}
+		// A slash can also be part of an exact filename path. A known local
+		// filename is unambiguous and avoids an unnecessary owner lookup.
+	}
+	return matchFilename(entries, input)
 }
 
 // resolveTarget is retained for commands that only need the gist identity.
@@ -122,7 +132,23 @@ func resolvedOrAmbiguous(input string, matches []known.Entry, requested string) 
 			Candidates: disambiguators(input, matches),
 		}
 	}
-	return ResolvedTarget{GistID: matches[0].ID, RequestedFile: requested}, nil
+	if requested == "" {
+		requested = aliasFile(matches[0])
+	}
+	return ResolvedTarget{GistID: matches[0].ID, RequestedName: requested}, nil
+}
+
+// aliasFile returns the filename or stem an entry's alias stands for: the file
+// saved with it, else the alias itself when it names one of the gist's files.
+// It is empty when the alias stands for the whole gist.
+func aliasFile(e known.Entry) string {
+	if e.AliasFile != "" {
+		return e.AliasFile
+	}
+	if e.Alias != "" && (hasExactFilename(e, e.Alias) || hasFilenameStem(e, e.Alias)) {
+		return e.Alias
+	}
+	return ""
 }
 
 func entriesByAlias(entries []known.Entry, input string) []known.Entry {
@@ -172,7 +198,7 @@ func matchOwnerName(entries []known.Entry, owner, name string) ([]known.Entry, s
 			stems = append(stems, entry)
 		}
 	}
-	return uniqueEntries(stems), ""
+	return uniqueEntries(stems), name
 }
 
 type ownerLookup struct {
@@ -212,7 +238,7 @@ func matchFilename(entries []known.Entry, input string) ([]known.Entry, string) 
 			stems = append(stems, entry)
 		}
 	}
-	return uniqueEntries(stems), ""
+	return uniqueEntries(stems), input
 }
 
 func hasExactFilename(entry known.Entry, filename string) bool {
@@ -225,14 +251,18 @@ func hasExactFilename(entry known.Entry, filename string) bool {
 }
 
 func hasFilenameStem(entry known.Entry, stem string) bool {
-	stem = strings.ToLower(stem)
-	for _, filename := range entry.Filenames {
+	return len(filesWithStem(entry.Filenames, stem)) > 0
+}
+
+func filesWithStem(files []string, stem string) []string {
+	var out []string
+	for _, filename := range files {
 		base := filepath.Base(filename)
-		if strings.ToLower(strings.TrimSuffix(base, filepath.Ext(base))) == stem {
-			return true
+		if strings.EqualFold(strings.TrimSuffix(base, filepath.Ext(base)), stem) {
+			out = append(out, filename)
 		}
 	}
-	return false
+	return out
 }
 
 func uniqueEntries(entries []known.Entry) []known.Entry {
