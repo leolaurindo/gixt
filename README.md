@@ -159,6 +159,12 @@ Or use the [skills CLI](https://www.skills.sh/leolaurindo/gixt/gixt) (requires N
 npx skills add leolaurindo/gixt --skill gixt
 ```
 
+Or use the [GitHub CLI](https://cli.github.com/) (`gh skill` is in preview):
+
+```sh
+gh skills install leolaurindo/gixt gixt
+```
+
 Or save the copy built into gixt to the directory your agent discovers skills from, such as `~/.agents/skills`. Run it again after updating gixt:
 
 ```sh
